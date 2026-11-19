@@ -13,8 +13,9 @@
     "build:dev": "vite build --mode development",
     "preview": "vite preview --host 0.0.0.0 --port 8080",
     "typecheck": "tsc --noEmit",
-    "test": "node --test 'scripts/**/*.test.mjs' && npm run test:vv",
-    "test:vv": "node --experimental-strip-types --import ./scripts/register-alias.mjs --test src/lib/adapter/verify.test.ts",
+    "pretest": "npm run build",
+    "test": "node --test \"scripts/**/*.test.mjs\" && npm run test:vv",
+    "test:vv": "node --experimental-strip-types --import ./scripts/register-alias.mjs --test src/lib/adapter/verify.test.ts src/lib/project-certificates.test.ts",
     "lint": "eslint .",
     "format": "prettier --write ."
   },

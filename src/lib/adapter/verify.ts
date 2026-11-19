@@ -84,9 +84,7 @@ export function verifyReport(report: AdapterReport): VerifyReport {
     recKeys.size > 0 && shared === recKeys.size && recKeys.size === localKeys.size;
   const nullName = report.nulls?.name ?? "";
   const drillLike = report.source === "drill" || report.source === "wellbore";
-  const zetaLike = report.source === "zeta";
-  const gueOnWrongDomain = /GUE/i.test(nullName) && !zetaLike;
-  const zetaMissingGue = zetaLike && !/GUE/i.test(nullName);
+  const mislabeledGue = /GUE/i.test(nullName);
   const excluded = (report.claims ?? []).filter((c) => c.klass === "excluded");
   const geo = report.pathCost;
   const chordOk = !geo || geo.geodesic + 1e-9 >= geo.chord;
@@ -146,10 +144,10 @@ export function verifyReport(report: AdapterReport): VerifyReport {
       "null-domain",
       "spine.null",
       "critical",
-      !gueOnWrongDomain && !zetaMissingGue && !!report.nulls?.justified,
+      !mislabeledGue && !!report.nulls?.justified,
       nullName || "none",
-      zetaLike ? "GUE on zeta" : "no GUE off-zeta",
-      "GUE belongs to spectral spacing. A drill or thought gets its own shuffle.",
+      "coordinate/feature-plane shuffle",
+      "The adapter shuffles feature-plane coordinates. Spectral GUE is a separate Studio protocol.",
     ),
     check(
       "two-graphs",

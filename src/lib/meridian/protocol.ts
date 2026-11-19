@@ -1,4 +1,4 @@
-import { mulberry32 } from "./primes";
+import { mulberry32, primePowersUpTo } from "./primes";
 import { dist } from "./kernel";
 import { buildMeasure } from "./kernel";
 import type { ProtocolReport } from "./types";
@@ -56,9 +56,33 @@ function graphEnergy(ordinates: number[], edges: [number, number][], omega: numb
   return den === 0 ? 0 : num / den;
 }
 
-const GUE_REPS = 11;
+export const GUE_REPS = 39;
 
-function knnSpacingSorted(n: number, i: number, k: number): number[] {
+export function protocolTrainingMeasure(Q: number, seed = 17) {
+  const powers = primePowersUpTo(Q);
+  const primes = [...new Set(powers.map((p) => p.p))];
+  if (primes.length < 2) throw new RangeError("Held-out protocol needs at least two primes");
+  const rng = mulberry32(seed);
+  const shuffled = [...primes];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  const count = Math.min(primes.length - 1, Math.max(1, Math.round(primes.length * 0.2)));
+  const holdout = shuffled.slice(0, count);
+  const held = new Set(holdout);
+  return { holdout, measure: buildMeasure(Q, "hard", powers.filter((p) => !held.has(p.p))) };
+}
+
+export function protocolVerdict(primary: number, gueScores: number[]) {
+  const pemp = (1 + gueScores.filter((score) => score >= primary).length) / (gueScores.length + 1);
+  const verdict: ProtocolReport["verdict"] =
+    pemp < 0.05 ? "held-out" : pemp > 0.4 ? "identity" : "inconclusive";
+  return { pemp, verdict };
+}
+
+export function knnSpacingSorted(ordinates: number[], i: number, k: number): number[] {
+  const n = ordinates.length;
   const out: number[] = [];
   let lo = i - 1;
   let hi = i + 1;
@@ -66,8 +90,8 @@ function knnSpacingSorted(n: number, i: number, k: number): number[] {
     const left = lo >= 0;
     const right = hi < n;
     if (left && right) {
-      const dl = i - lo;
-      const dr = hi - i;
+      const dl = Math.abs(ordinates[i] - ordinates[lo]);
+      const dr = Math.abs(ordinates[hi] - ordinates[i]);
       if (dl <= dr) out.push(lo--);
       else out.push(hi++);
     } else if (left) out.push(lo--);
@@ -85,9 +109,10 @@ function knnGraph(
   const edges: [number, number][] = [];
   const seen = new Set<string>();
   const n = ordinates.length;
+  const useSorted = sorted1d && ordinates.every((value, i) => i === 0 || value >= ordinates[i - 1]);
   for (let i = 0; i < n; i++) {
-    const neigh = sorted1d
-      ? knnSpacingSorted(n, i, k)
+    const neigh = useSorted
+      ? knnSpacingSorted(ordinates, i, k)
       : (() => {
           const scored: { j: number; d: number }[] = [];
           for (let j = 0; j < n; j++) {
@@ -132,12 +157,8 @@ export function analyzeProtocol(
   k: number,
   seed = 17,
 ): ProtocolReport {
-  const measure = buildMeasure(Q, "hard");
-  const holdCount = Math.max(1, Math.round(measure.activePrimes * 0.2));
-  const primes = [...new Set(measure.atoms.map((a) => a.p))];
+  const { measure, holdout } = protocolTrainingMeasure(Q, seed);
   const rng = mulberry32(seed);
-  const shuffled = [...primes].sort(() => rng() - 0.5);
-  const holdout = shuffled.slice(0, holdCount);
 
   const arithmetic = knnGraph(ordinates, k, (i, j) =>
     dist(measure, ordinates[j] - ordinates[i]),
@@ -177,10 +198,7 @@ export function analyzeProtocol(
     gueScores.push(med(gRand) - med(gHold) - (med(gRandS) - med(gHoldS)));
   }
 
-  const greater = gueScores.filter((s) => s >= primary).length;
-  const pemp = (1 + greater) / (gueScores.length + 1);
-  const verdict: ProtocolReport["verdict"] =
-    pemp < 0.05 ? "held-out" : pemp > 0.4 ? "identity" : "inconclusive";
+  const { pemp, verdict } = protocolVerdict(primary, gueScores);
 
   return {
     arithmetic: robustZ(aGain, gueScores),

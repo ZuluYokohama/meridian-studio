@@ -35,3 +35,13 @@ test("PGLite data sits next to the bundled module so preview without Neon still 
   assert.ok(existsSync(join(libs, "initdb.wasm")), "initdb.wasm");
 });
 
+test("the shared preview credential stays outside public production assets", () => {
+  const source = readFileSync(join(root, "src/lib/auth/preview.ts"), "utf8");
+  const secret = source.match(/PREVIEW_CLIENT_SECRET\s*=\s*"([^"]+)"/)?.[1];
+  assert.ok(secret, "preview credential definition missing");
+  const assets = join(out, "static/assets");
+  const leaks = readdirSync(assets).filter((name) => name.endsWith(".js") &&
+    readFileSync(join(assets, name), "utf8").includes(secret));
+  assert.equal(leaks.length, 0, `server-only preview credential found in public assets: ${leaks.join(", ")}`);
+});
+

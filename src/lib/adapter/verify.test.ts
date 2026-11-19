@@ -8,6 +8,9 @@ import { ZETA_ZEROS } from "../meridian/zeros";
 import { runAdapter } from "./engine";
 import { pipelineOf } from "./pipeline";
 import { DEFAULT_WEIGHTS } from "./presets";
+import { claimLedger } from "./claims";
+import { GUE_REPS, knnSpacingSorted, protocolTrainingMeasure, protocolVerdict } from "../meridian/protocol";
+import { displacedQuantile } from "../meridian/operator";
 import { verifyAdapter, verifyStudio, verifyZetaGeometry } from "./verify";
 
 test("thought field: sheaf gate, two graphs, no GUE", () => {
@@ -77,9 +80,61 @@ test("frozen GUE cell returns a defined p and stays a spacing test", () => {
   const p = runProtocol(series, { Q: 32, k: 8 });
   const ms = Date.now() - t0;
   assert.ok(p.pemp >= 0 && p.pemp <= 1);
-  assert.ok(p.gueScores.length >= 9 && p.gueScores.length <= 19);
+  assert.equal(p.gueScores.length, GUE_REPS);
   assert.ok(ms < 4000, `protocol took ${ms}ms`);
   assert.ok(p.verdict === "identity" || p.verdict === "inconclusive" || p.verdict === "held-out");
+});
+
+test("held-out prime powers are excluded from every training atom", () => {
+  for (const Q of [3, 16, 32, 128]) {
+    const { holdout, measure } = protocolTrainingMeasure(Q);
+    assert.ok(holdout.length > 0);
+    assert.ok(measure.atoms.length > 0);
+    assert.ok(measure.atoms.every((atom) => !holdout.includes(atom.p)));
+    assert.deepEqual(protocolTrainingMeasure(Q), { holdout, measure });
+  }
+  assert.throws(() => protocolTrainingMeasure(2), /at least two primes/);
+});
+
+test("the empirical-p resolution supports a held-out positive control", () => {
+  const result = protocolVerdict(1, new Array<number>(GUE_REPS).fill(0));
+  assert.ok(result.pemp < .05);
+  assert.equal(result.verdict, "held-out");
+  assert.equal(protocolVerdict(-1, new Array<number>(GUE_REPS).fill(0)).verdict, "identity");
+});
+
+test("spacing neighbors match brute-force ordinate distances on uneven gaps", () => {
+  const ordinates = [0, 1, 100, 101, 102, 300];
+  for (let i = 0; i < ordinates.length; i++) {
+    for (let k = 1; k < ordinates.length; k++) {
+      const expected = ordinates.map((value, j) => ({ j, distance: Math.abs(value - ordinates[i]) }))
+        .filter(({ j }) => j !== i).sort((a, b) => a.distance - b.distance || a.j - b.j)
+        .slice(0, k).map(({ j }) => j);
+      assert.deepEqual(knnSpacingSorted(ordinates, i, k), expected);
+    }
+  }
+});
+
+test("claim ledger and pipeline agree when restriction composition fails", () => {
+  const report = runAdapter("pulse", "", DEFAULT_WEIGHTS, .4);
+  report.sheaf.coboundaryNilpotent = true;
+  report.sheaf.restrictionCompatible = false;
+  assert.equal(pipelineOf(report).find((stage) => stage.id === "sheaf")?.klass, "excluded");
+  assert.notEqual(claimLedger(report).find((claim) => claim.id === "delta")?.klass, "certificate");
+});
+
+test("adapter zeta null describes coordinate shuffling rather than GUE", () => {
+  const report = runAdapter("zeta", "", DEFAULT_WEIGHTS, .4);
+  assert.equal(report.nulls?.name, "Feature-plane shuffle");
+  assert.ok(verifyAdapter(report).checks.find((check) => check.id === "null-domain")?.ok);
+  report.nulls!.name = "GUE / gap shuffle";
+  assert.equal(verifyAdapter(report).checks.find((check) => check.id === "null-domain")?.ok, false);
+});
+
+test("operator dictionary reuse preserves direct quantiles", () => {
+  const ordinates = ZETA_ZEROS.slice(0, 12);
+  const report = analyzeOperator(ordinates, 32, 1);
+  assert.deepEqual(report.perturbed, ordinates.map((_, i) => displacedQuantile(i + 1, 32, 1)));
 });
 
 test("lite geometry agrees with full on certificates", () => {

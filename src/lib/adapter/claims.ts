@@ -17,7 +17,7 @@ export const CLAIM_LABEL: Record<ClaimClass, string> = {
 };
 
 export function claimLedger(report: AdapterReport): ClaimItem[] {
-  const sheafOk = report.sheaf.coboundaryNilpotent;
+  const sheafOk = report.sheaf.coboundaryNilpotent && report.sheaf.restrictionCompatible;
   const hol = report.sheaf.meanCurvatureF;
   const mid = report.middleOut;
   const curve = report.curve;
@@ -37,7 +37,7 @@ export function claimLedger(report: AdapterReport): ClaimItem[] {
     {
       id: "delta",
       klass: sheafOk ? "certificate" : "empirical",
-      title: sheafOk ? "δ² = 0 on declared cells" : "δ² failed the declared cells",
+      title: sheafOk ? "δ² = 0 on declared cells" : "Sheaf gate failed on declared cells",
       body: sheafOk
         ? "Cellular coboundary squares to zero. Function-sheaf restriction is an identity — not a second certificate."
         : report.sheaf.holonomyNote,

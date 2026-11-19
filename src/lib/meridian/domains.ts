@@ -55,7 +55,8 @@ export function spectraSeries(seed = 23, count = 80): number[] {
 }
 
 export function highHeightBlock(count = 96, seed = 1022): number[] {
-  const T = 1370919909931.9953;
+  // The nearest binary64 value to the illustrative height 1370919909931.9953.
+  const T = 1370919909931.9954;
   const mean = meanGapAt(T);
   return sampleGueSpectrum(count, mean, seed).map((x) => x + 20);
 }

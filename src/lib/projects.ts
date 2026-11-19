@@ -1,6 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql } from "@/lib/db";
+import { insertOwnedCertificate } from "./project-certificates";
+
+type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 
 type ProjectInput = {
   name: string;
@@ -23,7 +26,7 @@ export const listProjects = createServerFn({ method: "GET" })
       id: string;
       name: string;
       domain: string;
-      config: unknown;
+      config: JsonValue;
       created_at: string;
     }>`
       select id, name, domain, config, created_at
@@ -65,9 +68,6 @@ export const saveCertificate = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const sql = await getSql();
     const id = `crt_${crypto.randomUUID().slice(0, 12)}`;
-    await sql`
-      insert into certificates (id, user_id, project_id, title, verdict, payload)
-      values (${id}, ${context.userId}, ${data.projectId}, ${data.title}, ${data.verdict}, ${JSON.stringify(data.payload)}::jsonb)
-    `;
+    await insertOwnedCertificate(sql, context.userId, id, data);
     return { id };
   });

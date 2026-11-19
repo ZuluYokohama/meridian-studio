@@ -1,4 +1,4 @@
-import { primePowersUpTo } from "./primes";
+import { primePowersUpTo, type PrimePower } from "./primes";
 import { meanGapAt, smoothWeyl } from "./lambert";
 import type { OperatorReport } from "./types";
 
@@ -7,7 +7,10 @@ export function primeField(
   Q: number,
   alpha = 0,
 ): number {
-  const powers = primePowersUpTo(Q);
+  return fieldFromPowers(t, primePowersUpTo(Q), alpha);
+}
+
+function fieldFromPowers(t: number, powers: PrimePower[], alpha: number): number {
   let s = 0;
   const log2 = Math.log(2);
   for (const pp of powers) {
@@ -18,9 +21,13 @@ export function primeField(
 }
 
 export function displacedQuantile(n: number, Q: number, alpha = 0): number {
+  return quantileFromPowers(n, primePowersUpTo(Q), alpha);
+}
+
+function quantileFromPowers(n: number, powers: PrimePower[], alpha: number): number {
   const base = smoothWeyl(n);
   const denom = Math.log(base / (2 * Math.PI));
-  const delta = (2 * primeField(base, Q, alpha)) / denom;
+  const delta = (2 * fieldFromPowers(base, powers, alpha)) / denom;
   return base + delta;
 }
 
@@ -48,11 +55,12 @@ export function analyzeOperator(
   const perturbed: number[] = [];
   const residualSmooth: number[] = [];
   const residualPerturbed: number[] = [];
+  const powers = primePowersUpTo(Q);
 
   for (let i = 0; i < ordinates.length; i++) {
     const n = startIndex + i;
     const s = smoothWeyl(n);
-    const p = displacedQuantile(n, Q, alpha);
+    const p = quantileFromPowers(n, powers, alpha);
     index.push(n);
     actual.push(ordinates[i]);
     smooth.push(s);

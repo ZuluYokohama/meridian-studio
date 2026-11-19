@@ -40,7 +40,7 @@ try {
   });
   page.on("pageerror", (err) => pageErrors.push(String(err?.message || err)));
 
-  const resp = await page.goto(url, { waitUntil: "networkidle", timeout: timeoutMs });
+  const resp = await page.goto(url, { waitUntil: "domcontentloaded", timeout: timeoutMs });
   const status = resp?.status() ?? 0;
   await page.waitForTimeout(1000);
 

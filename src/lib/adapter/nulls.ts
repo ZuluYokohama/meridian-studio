@@ -28,9 +28,9 @@ function shuffle<T>(xs: T[], seed: number): T[] {
 function justify(source: AdapterSource): { name: string; justified: boolean; text: string } {
   if (source === "zeta") {
     return {
-      name: "GUE / gap shuffle",
+      name: "Feature-plane shuffle",
       justified: true,
-      text: "Spacing-only is the manuscript’s primary null. GUE belongs here. It is not a universal sheaf test.",
+      text: "Permute the feature-plane coordinates and keep time. This tests plane recurrence only; Studio runs the separate spectral GUE protocol. No GUE spectrum or gap shuffle is generated here.",
     };
   }
   if (source === "drill" || source === "wellbore") {
@@ -42,9 +42,9 @@ function justify(source: AdapterSource): { name: string; justified: boolean; tex
   }
   if (source === "pulse") {
     return {
-      name: "Interval shuffle",
+      name: "Feature-plane shuffle",
       justified: true,
-      text: "Preserve the interval multiset. Recurrence should vanish if only order mattered.",
+      text: "Permute the feature-plane coordinates and keep time. This tests the embedding; it does not shuffle pulse intervals.",
     };
   }
   return {

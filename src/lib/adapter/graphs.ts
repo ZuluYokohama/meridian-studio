@@ -115,8 +115,8 @@ function pcaAxis(pts: { x: number; y: number }[]): { x: number; y: number } {
   const det = xx * yy - xy * xy;
   const disc = Math.sqrt(Math.max(tr * tr - 4 * det, 0));
   const l1 = 0.5 * (tr + disc);
-  let vx = xy;
-  let vy = l1 - xx;
+  const vx = xy;
+  const vy = l1 - xx;
   const norm = Math.hypot(vx, vy) || 1;
   return { x: vx / norm, y: vy / norm };
 }
